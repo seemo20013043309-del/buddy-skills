@@ -1,0 +1,29 @@
+{
+  "title": "Sample Report",
+  "subtitle": "A concise, visual introduction",
+  "language": "en",
+  "direction": "ltr",
+  "author": "Your Name",
+  "date": "November 2026",
+  "cover_kicker": "FIELD GUIDE",
+  "theme": {"accent": "#16697a", "accent2": "#f4a261", "ink": "#17202a", "muted": "#64748b"},
+  "cover_image": "https://commons.wikimedia.org/wiki/Special:FilePath/Ajlun%20from%20Ajlun%20Castle.jpg?width=1600",
+  "sections": [
+    {"type": "toc", "title": "Contents"},
+    {
+      "type": "section",
+      "id": "overview",
+      "title": "Overview",
+      "kicker": "01",
+      "lead": "One or two sentences that frame the section.",
+      "blocks": [
+        {"type": "paragraph", "text": "Write concise paragraphs. Keep each page breathable."},
+        {"type": "stats", "items": [{"value": "12", "label": "key facts"}, {"value": "4", "label": "sources"}]},
+        {"type": "image", "file": "https://commons.wikimedia.org/wiki/Special:FilePath/Jordan%20Ajlun%20Castle%202013%200927.jpg?width=1600", "caption": "A relevant, licensed photograph.", "credit": "Dosseman, CC BY-SA 4.0"},
+        {"type": "chart", "kind": "bar", "title": "Example chart", "labels": ["A", "B", "C"], "values": [3, 7, 5], "caption": "Explain what the chart shows.", "source": "Example source"}
+      ]
+    }
+  ],
+  "references": [{"title": "Wikimedia Commons", "url": "https://commons.wikimedia.org/", "publisher": "Wikimedia", "date": "2026"}],
+  "image_credits": [{"title": "Ajlun from Ajlun Castle", "author": "Daniel Case", "license": "CC BY-SA 3.0", "url": "https://commons.wikimedia.org/wiki/File:Ajlun_from_Ajlun_Castle.jpg"}]
+}
