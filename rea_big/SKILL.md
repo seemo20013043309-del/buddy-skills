@@ -10,6 +10,7 @@ designed), theme, launch toast, build, sign, install, verify — with no step
 thinned.
 
 Invocation: `/rea_big <phone-path-or-url> [name=<AppName>] [package=com.suleiman.<name>] [logo=keep|mine|design|<image>] [toast="<text>"]`
+Accepts `.apk`, `.xapk`, `.apks`, `.apkm` (see Phase X for split archives).
 Defaults: name from the user's request, package `com.suleiman.<lowercase name>`,
 toast `"made by Suleiman"` (rendered as `<AppName> — made by Suleiman`).
 
@@ -217,6 +218,47 @@ apksigner verify <App>.apk
   `android:extractNativeLibs="true"` in the manifest and rebuild.
 - Split-APK bases may need missing ABI/density/locale splits merged in from the
   installed original (pull them with Phase A).
+
+## Phase X — XAPK / APKS / APKM inputs (split APKs)
+
+These are **zip archives, not single APKs** — never feed one to apktool:
+- `.xapk` (APKPure): `base.apk` + `config.*.apk` splits + `manifest.json` +
+  `icon.png`; may carry `.obb` files under `Android/obb/<pkg>/`
+- `.apks` (bundletool): `base-master.apk` + `config.*.apk` splits
+- `.apkm` (APKMirror): `base.apk` + splits
+
+Procedure:
+
+1. Unzip it (Linux side, or on the phone into `/data/local/tmp/<app>/`).
+   Read `manifest.json` (xapk) for package, versionCode and the split list.
+2. Work on `base.apk` only: push it with Phase A, then run the full pipeline
+   (decode → strings → package id → logo → theme → toast → rebuild).
+3. **Package id and splits:** every split's manifest carries the same package
+   attribute. If the job needs a new application id, every split must be
+   decoded + edited + rebuilt too — expensive. The cheap path (and usually
+   what the user wants): keep the original package id and rebrand label /
+   icon / theme only. Decide up front, before touching base.
+4. **Re-sign everything with the same keystore**: rebuilt base + every split.
+   Mixed signatures fail install outright.
+5. Install: `install_apk` handles single APKs only. For splits use a pm
+   session via phone_shell (keep the splits on the phone, push the rebuilt
+   base back Linux→phone by reversing Phase A: Linux serves the file,
+   phone curls it):
+   ```
+   pm install-create -r -S <total-bytes>            # → session id
+   pm install-write -S <size> <sid> base /path/base.apk
+   pm install-write -S <size> <sid> s1 /path/config.arm64_v8a.apk   # repeat for every split
+   pm install-commit <sid>
+   ```
+   versionCode must be >= the installed one. Read the commit output —
+   split failures surface as `INSTALL_PARSE_FAILED` / signature mismatch there.
+6. **OBB:** if the archive ships `.obb` files under `Android/obb/<pkg>/` and
+   you changed the package id, the obb directory must be renamed to match
+   (it lives on `/sdcard/Android/obb`, movable by shell, no root needed).
+   Keeping the original package id makes this disappear.
+7. Icon: `manifest.json`/`icon.png` is just APKPure's preview image — real
+   icon work happens inside `base.apk` per Phase 4.
+8. Verify per Phase 8 (launch, crash buffer, one core feature).
 
 ## Phase 8 — Install and verify
 
