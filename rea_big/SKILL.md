@@ -20,24 +20,33 @@ Linux env on 127.0.0.1** and vice versa. Never stream file bytes through
 `phone_shell` output (truncated ~20 KB) or through the chat.
 
 1. Disk check — a big APK decodes to 3-5x its size:
-   `df -h /root/.buddy/work`
-2. Start the persistent upload server in the Linux env (survives across
+   `df -h /root/.buddy/work`. Clean other projects' `decoded/` dirs if tight.
+2. Pre-checks via phone_shell: `command -v curl` on the phone (else use the
+   busybox fallback below), and `stat -c %s <p>` + `sha256sum <p>` to capture
+   the target size and hash.
+3. Start the persistent upload server in the Linux env (survives across
    phone_shell calls). Template shipped with this skill:
    `templates/upload_server.py` — an HTTP server on `0.0.0.0:8925` whose
    `do_PUT` writes the request body to `translate_path(self.path)`.
    `nohup python3 templates/upload_server.py >/dev/null 2>&1 & disown`
-3. Push from the phone, **backgrounded so the push survives the shell session**
+4. Push from the phone, **backgrounded so the push survives the shell session**
    (phone_shell kills its children when the call returns):
    ```
    phone_shell: nohup sh -c 'curl -X PUT --data-binary @<phone-path> http://127.0.0.1:8925/<file>.apk' >/dev/null 2>&1 &
    ```
-4. Poll from the Linux side until the local file size equals the phone's
-   `stat -c %s <phone-path>` (sleep in a normal bash call, never a phone_shell
-   loop).
-5. Verify integrity: `sha256sum` on both sides (Linux file vs phone's
-   `sha256sum <phone-path>` via phone_shell). Mismatch = re-push; never build
-   from a corrupt copy.
-6. Fallbacks, in order:
+5. Wait + verify with the helper shipped with this skill (run it on the Linux
+   side in a normal bash call — it polls size, detects a stalled push after
+   2 minutes and tells you to re-push, then checks sha256 and validates the
+   zip):
+   ```
+   bash templates/acquire.sh <local>.apk <expected-size> <expected-sha> [port]
+   ```
+   Mismatch or corrupt zip = delete and re-push; never build from a bad copy.
+   Send the Boss a `notify()` progress line during long waits.
+6. Sanity-check it's the right app before hours of work:
+   `aapt dump badging <local>.apk | head -5` (or read `apktool.yml` after
+   decode) — confirm package/label/version match what the user asked for.
+7. Fallbacks, in order:
    - No `curl` on Android: serve from the phone instead —
      `nohup busybox httpd -p 8926 -h <apk-dir> &` via phone_shell, pull from
      Linux: `curl -o <file>.apk http://127.0.0.1:8926/<file>.apk`. Same verify.
@@ -76,6 +85,25 @@ smali, `lib/` ABIs. Detect tamper protection early (pairip: `assets/pairipcore/`
 `libpairipcore.so`, license checks) — if present, warn the user up front that
 re-signed builds may be walled (see the MusicPlayer post-mortem) and profile
 the risk before investing hours.
+
+Big-target discipline (every phase):
+
+- `apktool d` / `apktool b` on a multi-hundred-MB APK take minutes: run them
+  with `bash` timeout up to 300 s or `tools.process.start` and read output
+  incrementally. Never assume a timed-out step failed — check for the output
+  file and the log tail first. Same for `zipalign` and `apksigner` on big
+  APKs.
+- If apktool dies with a JVM OutOfMemoryError, retry with a bigger heap:
+  `_JAVA_OPTIONS=-Xmx3g apktool d ...` (check free RAM first; the phone is
+  small).
+- Send the Boss a `notify()` line at each phase boundary — long jobs go
+  silent otherwise.
+- Check `lib/` for ALL ABIs. Play-bundle bases may be missing splits (see the
+  MusicPlayer pairip post-mortem): if the app crashes with SIGSEGV in a native
+  lib the phone's installed original still has, pull the missing libs/splits
+  from the installed copy using Phase A.
+- Decoded trees hit hundreds of thousands of files: grep without `--include`,
+  and scope greps to `smali*/ res/ AndroidManifest.xml` where possible.
 
 ## Phase 2 — Rebrand strings
 
